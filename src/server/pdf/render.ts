@@ -22,6 +22,8 @@ export type PdfDocData = {
   notes: string | null;
   terms: string | null;
   footer: string | null;
+  /** Company logo for the top-left of the first page. PNG or JPEG bytes only (pdf-lib cannot embed WebP). */
+  logo?: { bytes: Uint8Array; type: "png" | "jpeg" } | null;
 };
 
 const W = 595.28;
@@ -95,9 +97,26 @@ export async function renderPdf(d: PdfDocData): Promise<Uint8Array> {
     }
   };
 
-  // Header
+  // Header: logo (if any) above the company details, top-left.
+  if (d.logo) {
+    try {
+      const img = d.logo.type === "png" ? await pdf.embedPng(d.logo.bytes) : await pdf.embedJpg(d.logo.bytes);
+      const scale = Math.min(170 / img.width, 48 / img.height, 1);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      page.drawImage(img, { x: M, y: H - M - h + 10, width: w, height: h });
+      y = H - M - h - 8;
+    } catch {
+      // A bad logo must never block an invoice; fall back to the text header.
+    }
+  }
   text(d.from.name, M, 16, bold);
-  right(d.kind === "INVOICE" ? "INVOICE" : "QUOTE", W - M, 20, bold, MUTED);
+  {
+    const keepY = y;
+    y = H - M;
+    right(d.kind === "INVOICE" ? "INVOICE" : "QUOTE", W - M, 20, bold, MUTED);
+    y = keepY;
+  }
   y -= 16;
   for (const l of d.from.lines.flatMap((x) => wrap(x, font, 9, 240))) {
     text(l, M, 9, font, MUTED);

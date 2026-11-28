@@ -73,35 +73,53 @@ function sniffImage(b: Buffer): "image/png" | "image/jpeg" | "image/webp" | null
   return null;
 }
 
-export async function setCompanyLogo(actor: ActorLike, bytes: Buffer) {
+export type LogoVariant = "light" | "dark";
+export const LOGO_VARIANTS: LogoVariant[] = ["light", "dark"];
+// "light" keeps the original key so a logo uploaded before the dark variant existed still works.
+const logoKey = (v: LogoVariant) => (v === "dark" ? "companyLogoDark" : "companyLogo");
+
+export async function setCompanyLogo(actor: ActorLike, variant: LogoVariant, bytes: Buffer) {
   assertBilling(actor, "billing:write");
   if (bytes.length === 0) throw new ValidationError("Choose an image file.");
   if (bytes.length > LOGO_MAX_BYTES) throw new ValidationError("The logo must be 512 KB or smaller.");
   const contentType = sniffImage(bytes);
   if (!contentType) throw new ValidationError("The logo must be a PNG, JPEG or WebP image.");
   const value: Prisma.InputJsonValue = { contentType, data: bytes.toString("base64") };
+  const key = logoKey(variant);
   await db.$transaction(async (tx) => {
-    await tx.setting.upsert({ where: { key: "companyLogo" }, update: { value }, create: { key: "companyLogo", value } });
-    await audit({ actorId: actor.id, action: "settings.logo.set", entity: "Setting", meta: { contentType, bytes: bytes.length } }, tx);
+    await tx.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    await audit({ actorId: actor.id, action: "settings.logo.set", entity: "Setting", meta: { variant, contentType, bytes: bytes.length } }, tx);
   });
 }
 
-export async function removeCompanyLogo(actor: ActorLike) {
+export async function removeCompanyLogo(actor: ActorLike, variant: LogoVariant) {
   assertBilling(actor, "billing:write");
   await db.$transaction(async (tx) => {
-    await tx.setting.deleteMany({ where: { key: "companyLogo" } });
-    await audit({ actorId: actor.id, action: "settings.logo.remove", entity: "Setting" }, tx);
+    await tx.setting.deleteMany({ where: { key: logoKey(variant) } });
+    await audit({ actorId: actor.id, action: "settings.logo.remove", entity: "Setting", meta: { variant } }, tx);
   });
 }
 
-/** Cheap check for the shell: never loads the image itself. Returns a cache-busting version, or null when no logo. */
-export async function getLogoVersion(): Promise<number | null> {
-  const row = await db.setting.findUnique({ where: { key: "companyLogo" }, select: { updatedAt: true } });
-  return row ? row.updatedAt.getTime() : null;
+/** Cheap check for the shell: never loads the images. Cache-busting versions, or null when that variant is not set. */
+export async function getLogoVersions(): Promise<Record<LogoVariant, number | null>> {
+  const rows = await db.setting.findMany({
+    where: { key: { in: LOGO_VARIANTS.map(logoKey) } },
+    select: { key: true, updatedAt: true },
+  });
+  const ver = (v: LogoVariant) => rows.find((r) => r.key === logoKey(v))?.updatedAt.getTime() ?? null;
+  return { light: ver("light"), dark: ver("dark") };
 }
 
-export async function readCompanyLogo(): Promise<{ contentType: string; bytes: Buffer; version: number } | null> {
-  const row = await db.setting.findUnique({ where: { key: "companyLogo" } });
+/** What the sidebar should show in each theme: a missing variant falls back to the other one. */
+export async function getSidebarLogos(): Promise<{ light: { variant: LogoVariant; v: number } | null; dark: { variant: LogoVariant; v: number } | null }> {
+  const { light, dark } = await getLogoVersions();
+  const pick = (a: LogoVariant, av: number | null, b: LogoVariant, bv: number | null) =>
+    av ? { variant: a, v: av } : bv ? { variant: b, v: bv } : null;
+  return { light: pick("light", light, "dark", dark), dark: pick("dark", dark, "light", light) };
+}
+
+export async function readCompanyLogo(variant: LogoVariant): Promise<{ contentType: string; bytes: Buffer; version: number } | null> {
+  const row = await db.setting.findUnique({ where: { key: logoKey(variant) } });
   const v = row?.value;
   if (!row || !v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
