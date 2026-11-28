@@ -3,8 +3,9 @@ import { requireActor } from "@/server/authz/session";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { FieldForm } from "@/components/forms/field-form";
 import { bpsToPercent } from "@/lib/tax";
-import { getBillingSettings } from "@/server/services/settings";
+import { getBillingSettings, getLogoVersion } from "@/server/services/settings";
 import { saveBillingSettingsAction } from "./billing-form-action";
+import { LogoForm } from "./logo-form";
 
 export const metadata = { title: "Settings" };
 
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const actor = await requireActor(["ADMIN", "STAFF"]);
   const billing = actor.role === "ADMIN" ? await getBillingSettings(actor) : null;
+  const logoVersion = billing ? await getLogoVersion() : null;
   return (
     <div className="max-w-xl space-y-6">
       <h1 className="text-2xl font-semibold">Settings</h1>
@@ -35,6 +37,18 @@ export default async function SettingsPage() {
               Open the email log
             </Link>
           </p>
+        </section>
+      )}
+      {billing && (
+        <section className="space-y-2">
+          <h2 className="font-medium">Logo</h2>
+          <p className="text-muted-foreground text-sm">
+            Shown in the left navigation. Without a logo, the company name is shown instead.
+          </p>
+          <LogoForm
+            logoSrc={logoVersion ? `/api/logo?v=${logoVersion}` : null}
+            companyName={billing.company.name}
+          />
         </section>
       )}
       {billing && (

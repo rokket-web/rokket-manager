@@ -110,11 +110,9 @@ export default async function InvoicePage({
             />
           </>
         )}
-        {inv.number && (
-          <a href={`/api/invoices/${id}/pdf`} className={buttonVariants({ variant: "outline" })}>
-            Download PDF
-          </a>
-        )}
+        <a href={`/api/invoices/${id}/pdf`} className={buttonVariants({ variant: "outline" })}>
+          Download PDF
+        </a>
         {canPay && (
           <ConfirmButton
             action={resendInvoiceAction.bind(null, id)}

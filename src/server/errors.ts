@@ -16,3 +16,9 @@ export class ConflictError extends Error {
     this.name = "ConflictError";
   }
 }
+export class ValidationError extends Error {
+  constructor(message = "That input is not valid.") {
+    super(message);
+    this.name = "ValidationError";
+  }
+}

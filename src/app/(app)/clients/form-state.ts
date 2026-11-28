@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 
 export type FormState = {
   ok?: boolean;
@@ -22,7 +22,7 @@ export function toFormState(err: unknown, values?: Record<string, string>): Form
     for (const issue of err.issues) (fieldErrors[String(issue.path[0] ?? "form")] ??= []).push(issue.message);
     return { fieldErrors, error: "Please fix the highlighted fields.", values };
   }
-  if (err instanceof ForbiddenError || err instanceof NotFoundError) return { error: err.message, values };
+  if (err instanceof ForbiddenError || err instanceof NotFoundError || err instanceof ValidationError) return { error: err.message, values };
   console.error("[action]", err);
   return { error: "Something went wrong. Please try again.", values };
 }
