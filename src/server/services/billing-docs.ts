@@ -3,7 +3,7 @@ import { renderPdf, type PdfDocData } from "@/server/pdf/render";
 import { fmtDateUtc } from "@/lib/format";
 import { getInvoice } from "./invoices";
 import { getQuote } from "./quotes";
-import { readCompanyProfile } from "./settings";
+import { readCompanyLogo, readCompanyProfile } from "./settings";
 import type { CompanyProfile } from "@/lib/validation/settings";
 
 type ClientAddr = {
@@ -23,6 +23,23 @@ function fromParty(c: CompanyProfile) {
     name: c.name,
     lines: [...(c.address ? c.address.split("\n") : []), ...[c.email, c.phone].filter((x): x is string => !!x)],
   };
+}
+
+/**
+ * The logo for the (white) PDF page: the light-theme logo, else the dark one. WebP is converted to PNG
+ * because pdf-lib only embeds PNG/JPEG. Any failure just means no logo; it never blocks the document.
+ */
+async function loadPdfLogo(): Promise<PdfDocData["logo"]> {
+  try {
+    const logo = (await readCompanyLogo("light")) ?? (await readCompanyLogo("dark"));
+    if (!logo) return null;
+    if (logo.contentType === "image/png") return { bytes: logo.bytes, type: "png" };
+    if (logo.contentType === "image/jpeg") return { bytes: logo.bytes, type: "jpeg" };
+    const sharp = (await import("sharp")).default;
+    return { bytes: await sharp(logo.bytes).png().toBuffer(), type: "png" };
+  } catch {
+    return null;
+  }
 }
 
 function toParty(c: ClientAddr) {
@@ -61,6 +78,7 @@ export async function invoicePdfBytes(
     notes: inv.notes,
     terms: inv.terms,
     footer: company.paymentInstructions,
+    logo: await loadPdfLogo(),
   };
   return renderPdf(data);
 }
@@ -88,6 +106,7 @@ export async function quotePdfBytes(
     notes: q.notes,
     terms: q.terms,
     footer: null,
+    logo: await loadPdfLogo(),
   };
   return renderPdf(data);
 }
