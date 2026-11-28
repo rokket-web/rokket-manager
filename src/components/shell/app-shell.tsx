@@ -3,6 +3,7 @@ import { navFor } from "@/server/authz/policy";
 import { ThemeToggle } from "./theme-toggle";
 import { SignOutButton } from "./sign-out-button";
 import { NavLinks } from "./nav-links";
+import { getLogoVersion } from "@/server/services/settings";
 import { portalUnreadCount, unreadFromClientCount } from "@/server/services/messages";
 
 export async function AppShell({ actor, children }: { actor: Actor; children: React.ReactNode }) {
@@ -24,13 +25,19 @@ export async function AppShell({ actor, children }: { actor: Actor; children: Re
             count: await unreadFromClientCount(actor).catch(() => 0),
           }
         : undefined;
+  const logoVersion = await getLogoVersion().catch(() => null);
   const initial = actor.name.trim().charAt(0).toUpperCase() || "?";
   return (
     <div className="flex min-h-screen md:p-8">
       <div className="bg-background mx-auto flex w-full max-w-[1600px] flex-col overflow-hidden shadow-2xl md:flex-row md:rounded-2xl">
         <aside className="bg-sidebar border-sidebar-border md:w-60 md:shrink-0 border-b md:border-r md:border-b-0">
           <div className="flex items-center justify-between px-6 py-5 md:block">
-            <span className="text-xl font-semibold tracking-tight">Rokket</span>
+            {logoVersion ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/logo?v=${logoVersion}`} alt="Rokket" className="max-h-10 w-auto max-w-full object-contain" />
+            ) : (
+              <span className="text-xl font-semibold tracking-tight">Rokket</span>
+            )}
             <span className="text-muted-foreground text-xs capitalize md:mt-0.5 md:block">
               {actor.role.toLowerCase()}
             </span>
