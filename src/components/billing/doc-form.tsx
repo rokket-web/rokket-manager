@@ -32,7 +32,7 @@ export function DocForm({
   submitLabel,
   cancelHref,
 }: {
-  kind: "quote" | "invoice";
+  kind: "quote" | "invoice" | "recurring";
   clients: ClientOpt[];
   projects: ProjectOpt[];
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
@@ -122,14 +122,22 @@ export function DocForm({
             <Input id={`${uid}-title`} name="title" defaultValue={val("title")} maxLength={200} />
           </div>
         )}
-        <div className="space-y-1.5">
+        {kind !== "recurring" && <div className="space-y-1.5">
           <Label htmlFor={`${uid}-date`}>{kind === "quote" ? "Valid until" : "Due date"}</Label>
           <Input id={`${uid}-date`} name={dateName} type="date" defaultValue={val(dateName)} />
           <p className="text-muted-foreground text-xs">
             {kind === "quote" ? "Defaults to 30 days after sending." : "Defaults to net 30 from the send date."}
           </p>
           {err(dateName) && <p className="text-destructive text-xs">{err(dateName)}</p>}
-        </div>
+        </div>}
+        {kind === "recurring" && (
+          <div className="space-y-1.5">
+            <Label htmlFor={`${uid}-billing`}>Billing date</Label>
+            <Input id={`${uid}-billing`} name="billingDate" type="date" required defaultValue={val("billingDate")} />
+            <p className="text-muted-foreground text-xs">First charge, then monthly on that day. Defaults to today.</p>
+            {err("billingDate") && <p className="text-destructive text-xs">{err("billingDate")}</p>}
+          </div>
+        )}
       </div>
 
       <fieldset className="space-y-2">
@@ -216,7 +224,7 @@ export function DocForm({
           <dd className="tabular-nums">{formatCents(totals.taxCents)}</dd>
         </div>
         <div className="flex justify-between border-t pt-1 font-semibold">
-          <dt>Total</dt>
+          <dt>{kind === "recurring" ? "Total per month" : "Total"}</dt>
           <dd className="tabular-nums">{formatCents(totals.totalCents)}</dd>
         </div>
         <p className="text-muted-foreground text-xs">Preview. Final amounts are calculated when you save.</p>

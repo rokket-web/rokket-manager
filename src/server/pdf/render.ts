@@ -223,6 +223,7 @@ export async function renderPdf(d: PdfDocData): Promise<Uint8Array> {
 
   if (d.paymentNote) {
     const lines = wrap(d.paymentNote.body, font, 9, W - 2 * M);
+    y -= 22; // breathing room below the totals
     ensure(lines.length * 12 + 16);
     text(d.paymentNote.title, M, 9, bold);
     y -= 13;

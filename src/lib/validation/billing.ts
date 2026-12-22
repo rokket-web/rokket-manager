@@ -93,3 +93,12 @@ export const billingListSchema = z.object({
   page: z.coerce.number().int().min(1).max(10000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
+
+/** Stripe allows 20 items on a subscription checkout; one is kept for tax. */
+export const MAX_RECURRING_LINES = 19;
+export const recurringInputSchema = z.object({
+  ...base,
+  // Empty = the day it is created.
+  billingDate: dateField,
+  lines: z.array(lineInputSchema).min(1, "Add at least one line").max(MAX_RECURRING_LINES, "Recurring invoices allow up to 19 lines"),
+});

@@ -13,7 +13,7 @@ export function formToDoc(fd: FormData): Record<string, unknown> {
     taxable: t[i] ?? "true",
   }));
   const out: Record<string, unknown> = { lines };
-  for (const k of ["clientId", "projectId", "title", "notes", "terms", "dueDate", "validUntil"]) out[k] = get(k);
+  for (const k of ["clientId", "projectId", "title", "notes", "terms", "dueDate", "validUntil", "billingDate"]) out[k] = get(k);
   return out;
 }
 

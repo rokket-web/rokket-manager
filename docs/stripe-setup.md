@@ -14,14 +14,15 @@ Payments use hosted Stripe Checkout. The app never sees card data.
 
 - Endpoint: `POST /api/webhooks/stripe` (public route; authenticated only by signature).
 - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
-  `checkout.session.expired`, `charge.refunded`.
+  `checkout.session.expired`, `charge.refunded`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`
+  (the last three are for monthly recurring billing; add them to the `--events` list and the Dashboard endpoint).
 
 ### Local
 
 ```
 stripe login
 stripe listen --forward-to localhost:3100/api/webhooks/stripe \
-  --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded
+  --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,invoice.paid,invoice.payment_failed,customer.subscription.deleted
 ```
 
 Put the printed `whsec_...` in `.env.local` as `STRIPE_WEBHOOK_SECRET` and restart `npm run dev`.
