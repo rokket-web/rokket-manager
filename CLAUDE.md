@@ -102,6 +102,14 @@ Storage interface (Phase 3). Payments: Stripe (Phase 4).
   (`Invoice.stripeInvoiceId` unique). Webhook and page-load `reconcileRecurring` both record charges.
 - Amounts and tax are snapshotted at creation; to change a price, cancel and create a new one.
 
+## Reports
+
+- `/reports` (admin only): `src/server/services/reports.ts`, pure math in `src/lib/reports.ts`. Periods are UTC calendar days.
+- Sales tax is cash basis: each successful payment (refunds negative) carries its share of the invoice's tax, rounded on the running total.
+- Sales = invoices issued in the period (not draft/void); outstanding = all unpaid balances today; voided = by issue date.
+- Downloads: `/api/reports?report=sales|tax&format=csv|pdf` (+ `range`/`from`/`to`). `report-export.ts` builds one table layout that
+  both formats use; CSV text cells go through `safeCell`, money cells stay plain numbers (refunds are negative).
+
 ## Portal (Phase 5)
 
 - Clients are CLIENT users with `User.clientId` (one per client). Admin invites from the client's "Portal access" tab

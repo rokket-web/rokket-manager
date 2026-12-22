@@ -47,7 +47,7 @@ export function pdfSafe(text: string): string {
   return out;
 }
 
-function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+export function wrap(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const out: string[] = [];
   for (const para of pdfSafe(text).split("\n")) {
     let line = "";

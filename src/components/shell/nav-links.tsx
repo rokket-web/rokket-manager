@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Briefcase,
   Clock,
   FileText,
@@ -26,6 +27,7 @@ const ICONS: Record<string, LucideIcon> = {
   Time: Clock,
   Quotes: FileText,
   Invoices: Receipt,
+  Reports: BarChart3,
   Messages: MessageSquare,
   Settings: Settings,
   Users: UserCog,
