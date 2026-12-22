@@ -93,6 +93,15 @@ Storage interface (Phase 3). Payments: Stripe (Phase 4).
   `QuoteNote` keeps the history (client answers + notes, admin revisions), shown on both the admin and portal quote pages. Accept/decline
   also take an optional note.
 
+## Recurring billing
+
+- `Subscription` (monthly, USD, admin only): `src/server/services/recurring.ts`. DRAFT -> PENDING (signup link emailed,
+  `/subscribe/<token>` -> Stripe Checkout in subscription mode) -> ACTIVE / PAST_DUE -> CANCELED (admin only).
+- `billingDate` (default: creation day) is the first charge and the monthly day; `signupSchedule()` maps it to Stripe
+  (future: cycle anchor or trial; passed: full month at signup, then on the billing day). Each paid Stripe invoice becomes one numbered PAID invoice
+  (`Invoice.stripeInvoiceId` unique). Webhook and page-load `reconcileRecurring` both record charges.
+- Amounts and tax are snapshotted at creation; to change a price, cancel and create a new one.
+
 ## Portal (Phase 5)
 
 - Clients are CLIENT users with `User.clientId` (one per client). Admin invites from the client's "Portal access" tab

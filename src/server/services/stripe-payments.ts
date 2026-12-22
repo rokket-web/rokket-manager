@@ -9,6 +9,7 @@ import { formatCents } from "@/lib/money";
 import { appBaseUrl, getStripe, stripeConfigured } from "@/server/stripe";
 import { logClientActivity, resolveRecipient, type Tx } from "./billing-core";
 import { recomputeInvoicePayments } from "./payments";
+import { applyRecurringEvent, cancelStray, chargePaymentIntent } from "./recurring";
 
 const REUSE_WINDOW_MS = 20 * 60 * 60 * 1000; // Checkout sessions live 24h; reuse only comfortably-fresh ones.
 
@@ -233,12 +234,24 @@ export type EventOutcome = "processed" | "duplicate" | "ignored";
  * rolls both back (Stripe retries) and a repeat delivery is a no-op.
  */
 export async function processStripeEvent(event: Stripe.Event): Promise<EventOutcome> {
-  return db.$transaction(async (tx) => {
+  // Looked up before the transaction: it is a network call.
+  const paymentIntentId = event.type === "invoice.paid" && event.data.object.id ? await chargePaymentIntent(event.data.object.id) : null;
+  let strayId: string | null = null;
+  const outcome = await db.$transaction(async (tx): Promise<EventOutcome> => {
     const fresh = await tx.stripeEvent.createMany({ data: [{ id: event.id, type: event.type }], skipDuplicates: true });
     if (fresh.count === 0) return "duplicate";
     switch (event.type) {
+      case "invoice.paid":
+      case "invoice.payment_failed":
+      case "customer.subscription.deleted":
+        strayId = await applyRecurringEvent(tx, event, paymentIntentId);
+        return "processed";
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded":
+        if (event.data.object.mode === "subscription") {
+          if (event.type === "checkout.session.completed") strayId = await applyRecurringEvent(tx, event, null);
+          return "processed";
+        }
         if (event.data.object.payment_status === "paid") await settleSession(tx, event.data.object);
         else await tx.payment.updateMany({ where: { stripeSessionId: event.data.object.id, status: "PENDING" }, data: { status: "PROCESSING" } });
         return "processed";
@@ -258,6 +271,8 @@ export async function processStripeEvent(event: Stripe.Event): Promise<EventOutc
         return "ignored";
     }
   });
+  await cancelStray(strayId);
+  return outcome;
 }
 
 // ---------- admin refunds ----------

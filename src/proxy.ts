@@ -4,8 +4,9 @@ import { getSessionCookie } from "better-auth/cookies";
 // Optimistic gate only (cookie presence). Real authorization happens in
 // layouts and the data layer via requireActor(); never rely on this alone.
 // /pay/<token> is the public invoice payment link (the unguessable token is its authorisation).
+// /subscribe/<token> is the public signup link for monthly billing, authorised the same way.
 // /api/webhooks/* are server-to-server and verify their own signatures.
-const PUBLIC = ["/login", "/api/auth", "/api/health", "/pay", "/api/webhooks"];
+const PUBLIC = ["/login", "/api/auth", "/api/health", "/pay", "/subscribe", "/api/webhooks"];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

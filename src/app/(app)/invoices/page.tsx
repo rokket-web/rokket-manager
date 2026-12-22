@@ -38,6 +38,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold">Invoices</h1>
+        <Link href="/invoices/recurring" className={buttonVariants({ variant: "outline" })}>
+          Recurring
+        </Link>
         <Link href="/invoices/from-time" className={buttonVariants({ variant: "outline" })}>
           From time
         </Link>
