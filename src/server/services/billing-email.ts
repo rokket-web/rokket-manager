@@ -3,14 +3,14 @@ import { audit } from "@/server/audit";
 import type { ActorLike } from "@/server/authz/clients";
 import { assertBilling } from "@/server/authz/billing";
 import { ConflictError } from "@/server/errors";
-import { payUrl, stripeConfigured } from "@/server/stripe";
 import { MailNotConfiguredError, escapeHtml, getMailer, type Mailer } from "@/server/mail";
-import { balanceCents } from "@/lib/billing";
+import { ONLINE_PAYMENT_NOTE, balanceCents } from "@/lib/billing";
 import { fmtDateUtc } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { renderInvoicePdf, renderQuotePdf } from "./billing-docs";
 import { logClientActivity, resolveRecipient } from "./billing-core";
 import { getInvoice, markInvoiceSent } from "./invoices";
+import type { PayButton } from "./pay-button";
 import { getQuote, markQuoteRevisionSent, markQuoteSent } from "./quotes";
 
 export type SendResult = { emailed: boolean; to: string | null; error?: string };
@@ -36,25 +36,28 @@ function wrapHtml(lines: string[]): string {
     .join("")}</div>`;
 }
 
+function buttonHtml({ label, url }: PayButton): string {
+  return `<p style="margin:0 0 16px"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1a1a1f;color:#ffffff;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;font-weight:bold;padding:11px 22px;border-radius:6px">${escapeHtml(label)}</a></p>`;
+}
+
 // ---------- invoices ----------
 
 async function deliverInvoice(actor: ActorLike, id: string, mailer: Mailer, to: string): Promise<void> {
-  const { bytes, filename, inv, company } = await renderInvoicePdf(actor, id);
-  const link = stripeConfigured() && inv.currency === "USD" && balanceCents(inv) > 0 ? payUrl(inv.publicToken) : null;
+  const { bytes, filename, inv, company, payButton } = await renderInvoicePdf(actor, id);
   const lines = [
     `Hello ${inv.client.name},`,
     `Please find invoice ${inv.number} attached. Amount due: ${formatCents(balanceCents(inv), inv.currency)}, due ${fmtDateUtc(inv.dueDate)}.`,
-    ...(link ? [`Pay online by card or bank transfer: ${link}`] : []),
     ...(company.paymentInstructions ? [company.paymentInstructions] : []),
     `Thank you,\n${company.name}`,
   ];
+  const note = payButton ? `${ONLINE_PAYMENT_NOTE.title} ${ONLINE_PAYMENT_NOTE.body}` : null;
+  // The note and button sit together, right after the amount due.
+  const [before, after] = [lines.slice(0, 2), lines.slice(2)];
   await mailer.send({
     to,
     subject: `Invoice ${inv.number} from ${company.name}`,
-    text: lines.join("\n\n"),
-    html:
-      wrapHtml(lines.filter((l) => !l.startsWith("Pay online")).flatMap((l) => l.split("\n"))) +
-      (link ? `<p style="font-family:Arial,sans-serif;font-size:14px"><a href="${escapeHtml(link)}">Pay this invoice online</a></p>` : ""),
+    text: [...before, ...(payButton ? [note!, `${payButton.label}: ${payButton.url}`] : []), ...after].join("\n\n"),
+    html: wrapHtml([...before, ...(note ? [note] : [])]) + (payButton ? buttonHtml(payButton) : "") + wrapHtml(after.flatMap((l) => l.split("\n"))),
     replyTo: company.email,
     attachments: [{ filename, content: bytes, contentType: "application/pdf" }],
     log: { kind: "invoice", clientId: inv.clientId, triggeredById: actor.id },

@@ -7,9 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
 
-export function LoginForm() {
+export function LoginForm({ initialMode, next }: { initialMode: "password" | "link"; next: string }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"password" | "link">("password");
+  const [mode, setMode] = useState(initialMode);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,11 +31,11 @@ export function LoginForm() {
             : `Sign-in failed (${error.status ?? "network error"}${error.code ? `: ${error.code}` : ""}).`,
         );
       } else {
-        router.replace("/");
+        router.replace(next);
         router.refresh();
       }
     } else {
-      await authClient.signIn.magicLink({ email, callbackURL: "/" });
+      await authClient.signIn.magicLink({ email, callbackURL: next });
       // Same message whether or not the account exists (no account enumeration).
       setNotice("If that email has portal access, a sign-in link is on its way.");
     }

@@ -1,3 +1,5 @@
+import { ONLINE_PAYMENT_NOTE } from "@/lib/billing";
+import { invoicePayButton, type PayButton } from "./pay-button";
 import type { ActorLike } from "@/server/authz/clients";
 import { renderPdf, type PdfDocData } from "@/server/pdf/render";
 import { fmtDateUtc } from "@/lib/format";
@@ -57,6 +59,7 @@ type QuoteForPdf = Awaited<ReturnType<typeof getQuote>>;
 export async function invoicePdfBytes(
   inv: Pick<InvoiceForPdf, "number" | "currency" | "client" | "issueDate" | "dueDate" | "lines" | "taxRateBps" | "subtotalCents" | "taxCents" | "totalCents" | "paidCents" | "notes" | "terms">,
   company: CompanyProfile,
+  payButton: PayButton | null,
 ) {
   const data: PdfDocData = {
     kind: "INVOICE",
@@ -78,6 +81,8 @@ export async function invoicePdfBytes(
     notes: inv.notes,
     terms: inv.terms,
     footer: company.paymentInstructions,
+    paymentNote: payButton ? ONLINE_PAYMENT_NOTE : null,
+    payButton,
     logo: await loadPdfLogo(),
   };
   return renderPdf(data);
@@ -114,7 +119,8 @@ export async function quotePdfBytes(
 export async function renderInvoicePdf(actor: ActorLike, id: string) {
   const inv = await getInvoice(actor, id);
   const company = await readCompanyProfile();
-  return { bytes: await invoicePdfBytes(inv, company), filename: `${inv.number ?? "invoice-draft"}.pdf`, inv, company };
+  const payButton = await invoicePayButton(inv);
+  return { bytes: await invoicePdfBytes(inv, company, payButton), filename: `${inv.number ?? "invoice-draft"}.pdf`, inv, company, payButton };
 }
 
 export async function renderQuotePdf(actor: ActorLike, id: string) {

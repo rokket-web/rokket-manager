@@ -3,7 +3,7 @@ import { BillingStatusBadge } from "@/components/billing/badges";
 import { AutoRefresh } from "@/components/billing/auto-refresh";
 import { LinesTable } from "@/components/billing/doc-view";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { balanceCents, displayInvoiceStatus } from "@/lib/billing";
+import { ONLINE_PAYMENT_NOTE, balanceCents, displayInvoiceStatus } from "@/lib/billing";
 import { fmtDateUtc } from "@/lib/format";
 import { formatCents } from "@/lib/money";
 import { requireActor } from "@/server/authz/session";
@@ -76,6 +76,12 @@ export default async function PortalInvoicePage({
           Download PDF
         </a>
       </div>
+
+      {payable && (
+        <p className="max-w-2xl rounded-xl border p-3 text-sm">
+          <span className="font-medium">{ONLINE_PAYMENT_NOTE.title}</span> {ONLINE_PAYMENT_NOTE.body}
+        </p>
+      )}
 
       <LinesTable
         lines={inv.lines}

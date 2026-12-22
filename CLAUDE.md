@@ -76,6 +76,9 @@ Storage interface (Phase 3). Payments: Stripe (Phase 4).
 - Stripe: hosted Checkout. Public link `/pay/<token>` (random token regenerated on send) creates/reuses a session for the balance.
   Webhook `/api/webhooks/stripe` verifies the signature on the raw body, records `StripeEvent` ids in the same transaction as the
   effects (failure rolls back -> Stripe retries; repeats are no-ops). A live key is refused outside production. See `docs/stripe-setup.md`.
+- Pay button (`pay-button.ts`), shown with `ONLINE_PAYMENT_NOTE` on payable invoices (email + PDF): "Login to Pay Now"
+  (`/login?mode=link&next=/portal/invoices/<id>`, `next` allow-listed by `portalNext`) when the billing recipient is the client's
+  portal user, else "Pay Now" -> `/pay/<token>`.
 - Voiding an invoice first expires open Checkout sessions; it is refused if one was already paid.
 - Payment states: `PENDING` = checkout opened (may be abandoned); `PROCESSING` = checkout completed but funds not settled (bank transfer);
   `SUCCEEDED`/`FAILED`/`REFUNDED`. `reconcileStripePayments(invoiceId)` asks Stripe about recent sessions and is called when the admin

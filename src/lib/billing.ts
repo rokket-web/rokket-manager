@@ -82,3 +82,9 @@ export function displayInvoiceStatus(i: InvoiceState & { processing?: boolean },
   if (i.processing) return "PROCESSING";
   return isOverdue(i, today) ? "OVERDUE" : i.status;
 }
+
+/** Shown with any invoice that can be paid online: the invoice email, its PDF and the portal invoice page. */
+export const ONLINE_PAYMENT_NOTE = {
+  title: "Easy & Secure Online Payment:",
+  body: "For your convenience, you can pay this invoice online using Stripe via credit card or bank transfer. Stripe uses industry-leading encryption and fraud protection to keep your payment details completely safe and confidential. Simply follow the payment link attached to this invoice to get started.",
+};

@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, PDFString, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { formatQuantity } from "@/lib/billing";
 import { formatCents } from "@/lib/money";
 import { bpsToPercent } from "@/lib/tax";
@@ -22,6 +22,10 @@ export type PdfDocData = {
   notes: string | null;
   terms: string | null;
   footer: string | null;
+  /** A titled paragraph about paying online, printed above the footer. */
+  paymentNote?: { title: string; body: string } | null;
+  /** A clickable button under the payment note. */
+  payButton?: { label: string; url: string } | null;
   /** Company logo for the top-left of the first page. PNG or JPEG bytes only (pdf-lib cannot embed WebP). */
   logo?: { bytes: Uint8Array; type: "png" | "jpeg" } | null;
 };
@@ -98,6 +102,7 @@ export async function renderPdf(d: PdfDocData): Promise<Uint8Array> {
   };
 
   // Header: logo (if any) above the company details, top-left.
+  let logoDrawn = false;
   if (d.logo) {
     try {
       const img = d.logo.type === "png" ? await pdf.embedPng(d.logo.bytes) : await pdf.embedJpg(d.logo.bytes);
@@ -106,18 +111,21 @@ export async function renderPdf(d: PdfDocData): Promise<Uint8Array> {
       const h = img.height * scale;
       page.drawImage(img, { x: M, y: H - M - h + 10, width: w, height: h });
       y = H - M - h - 8;
+      logoDrawn = true;
     } catch {
       // A bad logo must never block an invoice; fall back to the text header.
     }
   }
-  text(d.from.name, M, 16, bold);
+  // On invoices the logo stands in for the company name; the name shows when no logo could be drawn.
+  const showName = d.kind !== "INVOICE" || !logoDrawn;
+  if (showName) text(d.from.name, M, 16, bold);
   {
     const keepY = y;
     y = H - M;
     right(d.kind === "INVOICE" ? "INVOICE" : "QUOTE", W - M, 20, bold, MUTED);
     y = keepY;
   }
-  y -= 16;
+  if (showName) y -= 16;
   for (const l of d.from.lines.flatMap((x) => wrap(x, font, 9, 240))) {
     text(l, M, 9, font, MUTED);
     y -= 12;
@@ -211,6 +219,37 @@ export async function renderPdf(d: PdfDocData): Promise<Uint8Array> {
       y -= 12;
     }
     y -= 8;
+  }
+
+  if (d.paymentNote) {
+    const lines = wrap(d.paymentNote.body, font, 9, W - 2 * M);
+    ensure(lines.length * 12 + 16);
+    text(d.paymentNote.title, M, 9, bold);
+    y -= 13;
+    for (const l of lines) {
+      text(l, M, 9);
+      y -= 12;
+    }
+    y -= 8;
+  }
+
+  if (d.payButton) {
+    const label = pdfSafe(d.payButton.label);
+    const width = bold.widthOfTextAtSize(label, 11) + 32;
+    const height = 28;
+    ensure(height + 12);
+    const bottom = y + 10 - height;
+    page.drawRectangle({ x: M, y: bottom, width, height, color: INK });
+    page.drawText(label, { x: M + 16, y: bottom + 10, size: 11, font: bold, color: rgb(1, 1, 1) });
+    const link = pdf.context.obj({
+      Type: "Annot",
+      Subtype: "Link",
+      Rect: [M, bottom, M + width, bottom + height],
+      Border: [0, 0, 0],
+      A: { Type: "Action", S: "URI", URI: PDFString.of(d.payButton.url) },
+    });
+    page.node.addAnnot(pdf.context.register(link));
+    y = bottom - 18;
   }
 
   if (d.footer) {

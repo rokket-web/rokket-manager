@@ -10,6 +10,7 @@ import { formatCents } from "@/lib/money";
 import { sharedProgress } from "@/lib/progress";
 import { portalQuoteResponseSchema } from "@/lib/validation/quote-response";
 import { invoicePdfBytes, quotePdfBytes } from "./billing-docs";
+import { loginPayButton, payableOnline } from "./pay-button";
 import { checkoutForInvoice, reconcileStripePayments } from "./stripe-payments";
 import { readCompanyProfile } from "./settings";
 
@@ -132,7 +133,9 @@ export async function getPortalInvoice(actor: ActorLike, id: string) {
 export async function renderPortalInvoicePdf(actor: ActorLike, id: string) {
   const inv = await loadPortalInvoice(portalClientId(actor), id);
   const company = await readCompanyProfile();
-  return { bytes: await invoicePdfBytes(inv, company), filename: `${inv.number}.pdf` };
+  // Whoever downloads this is a portal client, so the button is always the sign-in one.
+  const payButton = payableOnline(inv) ? loginPayButton(id) : null;
+  return { bytes: await invoicePdfBytes(inv, company, payButton), filename: `${inv.number}.pdf` };
 }
 
 /** Stripe Checkout for the client's own invoice; they return to the portal afterwards. */
