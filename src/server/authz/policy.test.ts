@@ -41,7 +41,7 @@ describe("canAccessPath", () => {
     for (const p of ["/projects", "/projects/abc", "/time"]) expect(canAccessPath("CLIENT", p)).toBe(false);
   });
   it("keeps quotes and invoices admin-only", () => {
-    for (const p of ["/quotes", "/quotes/new", "/quotes/abc", "/invoices", "/invoices/abc/edit", "/invoices/from-time"]) {
+    for (const p of ["/quotes", "/quotes/new", "/quotes/abc", "/invoices", "/invoices/abc/edit", "/invoices/from-time", "/reports"]) {
       expect(canAccessPath("ADMIN", p)).toBe(true);
       expect(canAccessPath("STAFF", p)).toBe(false);
       expect(canAccessPath("CLIENT", p)).toBe(false);
@@ -71,6 +71,7 @@ describe("navFor / homeFor", () => {
       "Time",
       "Quotes",
       "Invoices",
+      "Reports",
       "Users",
       "Settings",
     ]);
